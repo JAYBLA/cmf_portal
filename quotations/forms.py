@@ -17,13 +17,14 @@ from datetime import (
     timedelta,
 )
 from core.widgets import IntegerDisplay
+from core.document_architecture import DocumentArchitectureForm
 
 # =========================================
 # QUOTATION FORM
 # =========================================
 
 
-class QuotationForm(forms.ModelForm):
+class QuotationForm(DocumentArchitectureForm):
 
     customer_text = forms.CharField(
         required=False,
@@ -41,6 +42,7 @@ class QuotationForm(forms.ModelForm):
 
         fields = [
             "title",
+            "document_architecture",
             "description",
             "quote_date",
             "due_date",
@@ -206,6 +208,7 @@ class QuotationItemForm(forms.ModelForm):
         model = QuotationItem
 
         fields = [
+            "section_name",
             "product",
             "description",
             "image",
@@ -215,6 +218,7 @@ class QuotationItemForm(forms.ModelForm):
         ]
 
         widgets = {
+            "section_name": forms.HiddenInput(),
             # =====================================
             # PRODUCT
             # =====================================

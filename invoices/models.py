@@ -4,6 +4,7 @@ from pathlib import Path
 from django.db import models, transaction
 from django.db.models import Sum
 
+from core.document_architecture import DocumentArchitecture, document_item_groups
 from customers.models import *
 from products.models import *
 from quotations.models import *
@@ -37,6 +38,9 @@ class Invoice(models.Model):
         Customer, on_delete=models.PROTECT, related_name="invoices"
     )
     invoice_type = models.CharField(max_length=20, choices=INVOICE_TYPES, default="invoice")
+    document_architecture = models.CharField(
+        max_length=16, choices=DocumentArchitecture.choices, default=DocumentArchitecture.NON_SECTIONED,
+    )
     invoice_date = models.DateField()
 
     due_date = models.DateField(blank=True, null=True)
@@ -149,6 +153,10 @@ class Invoice(models.Model):
 
         return self.invoice_number
 
+    @property
+    def item_groups(self):
+        return document_item_groups(self, "subtotal")
+
 
 # =========================================
 # INVOICE ITEM
@@ -157,6 +165,7 @@ class Invoice(models.Model):
 
 class InvoiceItem(models.Model):
 
+    section_name = models.CharField(max_length=120, blank=True)
     image = models.ImageField(upload_to="invoices/items/%Y/%m/", blank=True, null=True)
 
     @property

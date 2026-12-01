@@ -271,3 +271,12 @@ input[type="checkbox"] {
     line-height: 1.2;
     border-radius: 0.2rem;
 }
+
+.document-architecture-form:not(:has(select[name="document_architecture"] option[value="sectioned"]:checked)) .document-section-field {
+    display: none;
+}
+
+.document-architecture-form:not(:has(select[name="document_architecture"] option[value="sectioned"]:checked))
+    tbody:not(:last-of-type) [data-document-section-placeholder] {
+    display: none;
+}

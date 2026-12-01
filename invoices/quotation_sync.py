@@ -22,6 +22,7 @@ def sync_quotation_proforma(quotation):
 
     invoice.customer_id = quotation.customer_id
     invoice.title = quotation.title
+    invoice.document_architecture = quotation.document_architecture
     invoice.invoice_date = quotation.quote_date
     invoice.due_date = quotation.due_date
     notes = [quotation.description] if quotation.description else []
@@ -49,6 +50,7 @@ def sync_quotation_proforma(quotation):
             invoice=invoice, product_id=item.product_id,
             description=item.description, quantity=item.quantity,
             image=item.image.name,
+            section_name=item.section_name,
             unit_price=item.unit_price, subtotal=item.total,
         )
         for item in items

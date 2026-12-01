@@ -54,6 +54,40 @@ class InvoiceModalSaveTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertIn("recordSaved", response.headers["HX-Trigger"])
         self.assertEqual(Invoice.objects.count(), 1)
+        self.assertEqual(Invoice.objects.get().document_architecture, "non_sectioned")
+
+    def test_sectioned_invoice_groups_items_and_preserves_totals(self):
+        data = {
+            **self._post_data(),
+            "document_architecture": "sectioned",
+            "discount_amount": "20",
+            "items-TOTAL_FORMS": "3",
+        }
+        for index, section in enumerate(("Equipment", "Installation", "Equipment")):
+            data.update({
+                f"items-{index}-section_name": section,
+                f"items-{index}-description": f"Item {index}",
+                f"items-{index}-quantity": "1",
+                f"items-{index}-unit_price": "100",
+            })
+
+        response = self.client.post(self.url, data)
+
+        self.assertIn("recordSaved", response.headers["HX-Trigger"])
+        invoice = Invoice.objects.get()
+        groups = invoice.item_groups
+        self.assertEqual([group["subtotal"] for group in groups], [200, 100])
+        self.assertEqual(invoice.total_amount, 280)
+        html = render_to_string("invoices/invoice_pdf.html", {"invoice": invoice, "page_count": 1})
+        self.assertIn("Section A – Equipment", html)
+        self.assertIn("Section B – Installation", html)
+        self.assertIn("Grand total", html)
+        self.assertLess(html.index("Item 2"), html.index("Item 1"))
+
+        invoice.document_architecture = "non_sectioned"
+        html = render_to_string("invoices/invoice_pdf.html", {"invoice": invoice, "page_count": 1})
+        self.assertNotIn("Section subtotal", html)
+        self.assertLess(html.index("Item 1"), html.index("Item 2"))
 
     def test_invalid_save_replaces_modal_with_visible_errors(self):
         data = self._post_data()

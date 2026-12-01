@@ -140,8 +140,14 @@
                             <th width="140" class="text-end">Amount</th>
                         </tr>
                     </thead>
+                    {% for group in quotation.item_groups %}
                     <tbody>
-                        {% for item in quotation.items.all %}
+                        {% if group.heading %}
+                            <tr class="table-light">
+                                <th colspan="5" scope="rowgroup">{{ group.heading }}</th>
+                            </tr>
+                        {% endif %}
+                        {% for item in group.items %}
                             <tr>
                                 <td class="text-center text-muted small">{{ forloop.counter }}</td>
                                 <td>
@@ -159,10 +165,17 @@
                                 </td>
                             </tr>
                         {% endfor %}
+                        {% if group.heading %}
+                            <tr class="fw-semibold">
+                                <td colspan="4" class="text-end">Section subtotal</td>
+                                <td class="text-end font-monospace">{{ group.subtotal|floatformat:2|intcomma }}</td>
+                            </tr>
+                        {% endif %}
                     </tbody>
+                    {% endfor %}
                     <tfoot class="table-light fw-semibold">
                         <tr>
-                            <td colspan="4" class="text-end">Total</td>
+                            <td colspan="4" class="text-end">{% if quotation.document_architecture == "sectioned" %}Grand total{% else %}Total{% endif %}</td>
                             <td class="text-end font-monospace">{{ quotation.total_amount|floatformat:0|intcomma }}</td>
                         </tr>
                     </tfoot>

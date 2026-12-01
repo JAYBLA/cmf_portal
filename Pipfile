@@ -9,6 +9,10 @@ python-decouple = "*"
 django-widget-tweaks = "*"
 pymysql = "*"
 pillow = "*"
+num2words = "*"
+weasyprint = "*"
+pypdf2 = "*"
+xhtml2pdf = "*"
 
 [dev-packages]
 

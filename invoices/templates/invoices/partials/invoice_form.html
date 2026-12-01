@@ -1,4 +1,5 @@
 <form hx-post="{% if invoice %}{% url 'invoices:invoice_update' invoice.id %}{% else %}{% url 'invoices:invoice_create' %}{% endif %}"
+      class="document-architecture-form"
       enctype="multipart/form-data"
       hx-swap="none">
     {% csrf_token %}
@@ -28,6 +29,11 @@
                         <label class="form-label">Customer</label>
                         {{ form.customer_text }}
                         <div class="text-danger small">{{ form.customer_text.errors }}</div>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label" for="{{ form.document_architecture.id_for_label }}">Document Architecture</label>
+                        {{ form.document_architecture }}
+                        <div class="text-danger small">{{ form.document_architecture.errors }}</div>
                     </div>
                     <!-- INVOICE TYPE -->
                     <div class="col-md-6">
@@ -86,7 +92,7 @@
                 </div>
             {% endif %}
             <div class="table-responsive">
-                <table class=" table table-sm table-bordered mb-0 align-middle ">
+                <table class="table table-sm table-bordered mb-0 align-middle" data-document-items>
                     <thead class="table-light">
                         <tr>
                             <th>Product</th>
@@ -104,193 +110,209 @@
                     </tbody>
                 </table>
             </div>
+            <div class="card-footer document-section-field">
+                <button type="button" class="btn btn-outline-primary btn-sm" data-add-document-section>Add Section</button>
+            </div>
+            {% include "partials/document_section_row.html" with columns=6 only %}
+            <template data-document-item-template>
+                {% include "invoices/partials/item_row.html" with form=formset.empty_form only %}
+            </template>
         </div>
     </div>
     <div class="modal-footer">
         <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
         <button type="submit" class="btn btn-success">Save Invoice</button>
     </div>
+    <dialog id="invoice-photo-preview" class="border-0 rounded shadow p-3"
+            aria-labelledby="invoice-photo-preview-title" style="max-width: 90vw; max-height: 90vh">
+        <div class="d-flex justify-content-between align-items-center gap-3 mb-2">
+            <h2 id="invoice-photo-preview-title" class="h6 mb-0">Item photo</h2>
+            <button type="button" class="btn-close" aria-label="Close photo preview" autofocus></button>
+        </div>
+        <img alt="Invoice item photo" class="d-block mx-auto" style="max-width: 100%; max-height: 75vh">
+    </dialog>
 </form>
 <script>
 ;(function () {
 
-    /* =========================================
-       INITIALIZE INVOICE ROWS
-    ========================================= */
+    const photoPreview = document.getElementById("invoice-photo-preview");
+    const previewImage = photoPreview.querySelector("img");
 
-    function initializeInvoiceRows(
-        container = document
-    ) {
+    photoPreview.closest("form").addEventListener("click", function (event) {
+        const thumbnail = event.target.closest("[data-invoice-photo-url]");
+        if (thumbnail) {
+            previewImage.src = thumbnail.dataset.invoicePhotoUrl;
+            photoPreview.showModal();
+        }
+    });
 
-        const rows =
-            container.querySelectorAll(
-                "#items-container tr"
+    photoPreview.querySelector("button").addEventListener("click", function () {
+        photoPreview.close();
+    });
+
+    photoPreview.addEventListener("keydown", function (event) {
+        if (event.key === "Escape") {
+            event.stopPropagation();
+        }
+    });
+
+    photoPreview.addEventListener("close", function () {
+        previewImage.removeAttribute("src");
+    });
+
+    function bindInvoiceRow(row) {
+        if (
+            row.dataset.invoiceRowBound
+            === "true"
+        ) {
+            return;
+        }
+
+
+        row.dataset.invoiceRowBound =
+            "true";
+
+
+        const productInput =
+            row.querySelector(
+                'select[name$="-product"]'
             );
 
 
-        rows.forEach(function (row) {
-
-            if (
-                row.dataset.invoiceRowBound
-                === "true"
-            ) {
-                return;
-            }
-
-
-            row.dataset.invoiceRowBound =
-                "true";
-
-
-            const productInput =
-                row.querySelector(
-                    'select[name$="-product"]'
-                );
-
-
-            const descriptionInput =
-                row.querySelector(
-                    'input[name$="-description"]'
-                );
-
-
-            const unitPriceInput =
-                row.querySelector(
-                    'input[name$="-unit_price"]'
-                );
-
-
-            /* =========================================
-               INITIAL ROW STATE
-            ========================================= */
-
-            updateRowState(
-                row
+        const descriptionInput =
+            row.querySelector(
+                'input[name$="-description"]'
             );
 
 
-            /* =========================================
-               PRODUCT CHANGE
-            ========================================= */
-
-            if (productInput) {
-
-                productInput.addEventListener(
-                    "change",
-
-                    async function () {
-
-                        /* =================================
-                           PRODUCT SELECTED
-                        ================================= */
-
-                        if (this.value) {
-
-                            if (descriptionInput) {
-
-                                descriptionInput.value = "";
-
-                            }
+        const unitPriceInput =
+            row.querySelector(
+                'input[name$="-unit_price"]'
+            );
 
 
-                            updateRowState(
-                                row
-                            );
+        /* =========================================
+           INITIAL ROW STATE
+        ========================================= */
+
+        updateRowState(
+            row
+        );
 
 
-                            if (unitPriceInput) {
+        /* =========================================
+           PRODUCT CHANGE
+        ========================================= */
 
-                                await loadProductPrice(
-                                    this.value,
-                                    unitPriceInput
-                                );
+        if (productInput) {
 
-                            }
+            productInput.addEventListener(
+                "change",
 
+                async function () {
 
-                            ensureInvoiceEmptyRow();
+                    /* =================================
+                       PRODUCT SELECTED
+                    ================================= */
+
+                    if (this.value) {
+
+                        if (descriptionInput) {
+
+                            descriptionInput.value = "";
 
                         }
 
-                        /* =================================
-                           PRODUCT CLEARED
-                        ================================= */
 
-                        else {
+                        updateRowState(
+                            row
+                        );
 
-                            updateRowState(
-                                row
+
+                        if (unitPriceInput) {
+
+                            await loadProductPrice(
+                                this.value,
+                                unitPriceInput
                             );
 
                         }
 
                     }
-                );
 
-            }
+                    /* =================================
+                       PRODUCT CLEARED
+                    ================================= */
 
+                    else {
 
-            /* =========================================
-               DESCRIPTION INPUT
-            ========================================= */
-
-            if (descriptionInput) {
-
-                descriptionInput.addEventListener(
-                    "input",
-
-                    function () {
-
-                        const hasDescription =
-                            this.value.trim() !== "";
-
-
-                        if (hasDescription) {
-
-                            if (
-                                productInput
-                                &&
-                                productInput.value
-                            ) {
-
-                                productInput.value = "";
-
-                                productInput.dispatchEvent(
-                                    new Event(
-                                        "change",
-                                        {
-                                            bubbles: true,
-                                        }
-                                    )
-                                );
-
-                            }
-
-
-                            updateRowState(
-                                row
-                            );
-
-
-                            ensureInvoiceEmptyRow();
-
-                        }
-
-                        else {
-
-                            updateRowState(
-                                row
-                            );
-
-                        }
+                        updateRowState(
+                            row
+                        );
 
                     }
-                );
 
-            }
+                }
+            );
 
-        });
+        }
 
+
+        /* =========================================
+           DESCRIPTION INPUT
+        ========================================= */
+
+        if (descriptionInput) {
+
+            descriptionInput.addEventListener(
+                "input",
+
+                function () {
+
+                    const hasDescription =
+                        this.value.trim() !== "";
+
+
+                    if (hasDescription) {
+
+                        if (
+                            productInput
+                            &&
+                            productInput.value
+                        ) {
+
+                            productInput.value = "";
+
+                            productInput.dispatchEvent(
+                                new Event(
+                                    "change",
+                                    {
+                                        bubbles: true,
+                                    }
+                                )
+                            );
+
+                        }
+
+
+                        updateRowState(
+                            row
+                        );
+
+                    }
+
+                    else {
+
+                        updateRowState(
+                            row
+                        );
+
+                    }
+
+                }
+            );
+
+        }
     }
 
 
@@ -367,76 +389,6 @@
         productInput.disabled = false;
 
         descriptionInput.disabled = false;
-
-    }
-
-
-    /* =========================================
-       ENSURE ONE EMPTY ROW
-    ========================================= */
-
-    function ensureInvoiceEmptyRow() {
-
-        const rows =
-            document.querySelectorAll(
-                "#items-container tr"
-            );
-
-
-        if (!rows.length) {
-            return;
-        }
-
-
-        const lastRow =
-            rows[
-                rows.length - 1
-            ];
-
-
-        const productInput =
-            lastRow.querySelector(
-                'select[name$="-product"]'
-            );
-
-
-        const descriptionInput =
-            lastRow.querySelector(
-                'input[name$="-description"]'
-            );
-
-
-        if (
-            !productInput
-            ||
-            !descriptionInput
-        ) {
-            return;
-        }
-
-
-        const hasProduct =
-            productInput.value !== "";
-
-
-        const hasDescription =
-            descriptionInput.value
-                .trim() !== "";
-
-
-        /* =========================================
-           LAST ROW CONTAINS DATA
-        ========================================= */
-
-        if (
-            hasProduct
-            ||
-            hasDescription
-        ) {
-
-            appendInvoiceRow();
-
-        }
 
     }
 
@@ -522,94 +474,7 @@
     }
 
 
-    /* =========================================
-       APPEND NEW INVOICE ROW
-    ========================================= */
-
-    function appendInvoiceRow() {
-
-        const totalForms =
-            document.getElementById(
-                "id_items-TOTAL_FORMS"
-            );
-
-
-        if (!totalForms) {
-            return;
-        }
-
-
-        const current =
-            parseInt(
-                totalForms.value,
-                10
-            );
-
-
-        htmx.ajax(
-            "GET",
-
-            "{% url 'invoices:invoice_item_empty_row' %}"
-            + "?total_forms="
-            + current,
-
-            {
-                target: "#items-container",
-                swap: "beforeend",
-            }
-        );
-
-
-        totalForms.value =
-            current + 1;
-
-    }
-
-
-    /* =========================================
-       INITIALIZE CURRENT ROWS
-    ========================================= */
-
-    initializeInvoiceRows(
-        document
-    );
-
-
-    /* =========================================
-       INITIALIZE HTMX ADDED ROWS
-    ========================================= */
-
-    document.body.addEventListener(
-        "htmx:afterSettle",
-
-        function (event) {
-
-            const target =
-                event.detail.target;
-
-
-            if (!target) {
-                return;
-            }
-
-
-            if (
-                target.id === "items-container"
-                ||
-                target.closest(
-                    "#items-container"
-                )
-            ) {
-
-                initializeInvoiceRows(
-                    document
-                );
-
-            }
-
-        }
-    );
-
+    initializeDocumentItems(document.getElementById("items-container").closest("form"), bindInvoiceRow);
 })();
 </script>
 

@@ -17,8 +17,9 @@ from products.models import Product
 from .models import *
 from quotations.models import *
 from core.widgets import IntegerDisplay
+from core.document_architecture import DocumentArchitectureForm
 
-class InvoiceForm(forms.ModelForm):
+class InvoiceForm(DocumentArchitectureForm):
 
     terms_conditions = forms.MultipleChoiceField(
         label="Terms & Conditions",
@@ -41,6 +42,7 @@ class InvoiceForm(forms.ModelForm):
             "notes",
             "terms_conditions",
             "invoice_type",
+            "document_architecture",
             "title",
         ]
 
@@ -172,6 +174,10 @@ class InvoiceForm(forms.ModelForm):
 
         return customer_text
 
+class InvoiceItemImageInput(forms.ClearableFileInput):
+    template_name = "invoices/widgets/item_image_input.html"
+
+
 class InvoiceItemForm(forms.ModelForm):
 
     class Meta:
@@ -182,13 +188,17 @@ class InvoiceItemForm(forms.ModelForm):
             "product",
             "description",
             "image",
+            "section_name",
             "quantity",
             "unit_price",
         ]
 
         widgets = {
 
-            "image": forms.ClearableFileInput(attrs={"class": "form-control form-control-sm", "accept": "image/*"}),
+            "section_name": forms.HiddenInput(),
+            "image": InvoiceItemImageInput(
+                attrs={"class": "form-control form-control-sm", "accept": "image/*"}
+            ),
             "product": forms.Select(
                 attrs={
                     "class": "form-select",

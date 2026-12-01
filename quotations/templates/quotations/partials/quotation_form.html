@@ -1,4 +1,5 @@
 <form hx-post="{% if quotation %}{% url 'quotations:quotation_update' quotation.id %}{% else %}{% url 'quotations:quotation_create' %}{% endif %}"
+      class="document-architecture-form"
       enctype="multipart/form-data"
       hx-target="#modal-body"
       hx-swap="innerHTML"
@@ -36,6 +37,11 @@
                         <label class="form-label">Customer</label>
                         {{ form.customer_text }}
                         <div class="text-danger small">{{ form.customer_text.errors }}</div>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label" for="{{ form.document_architecture.id_for_label }}">Document Architecture</label>
+                        {{ form.document_architecture }}
+                        <div class="text-danger small">{{ form.document_architecture.errors }}</div>
                     </div>
                     <!-- TITLE -->
                     <div class="col-md-4">
@@ -93,7 +99,7 @@
         <div class="card">
             <div class="card-header">Quotation Items</div>
             <div class="table-responsive">
-                <table class=" table table-sm table-bordered mb-0 align-middle ">
+                <table class="table table-sm table-bordered mb-0 align-middle" data-document-items>
                     <thead class="table-light">
                         <tr>
                             <th>Product</th>
@@ -112,6 +118,13 @@
                     </tbody>
                 </table>
             </div>
+            <div class="card-footer document-section-field">
+                <button type="button" class="btn btn-outline-primary btn-sm" data-add-document-section>Add Section</button>
+            </div>
+            {% include "partials/document_section_row.html" with columns=7 only %}
+            <template data-document-item-template>
+                {% include "quotations/partials/item_row.html" with form=formset.empty_form only %}
+            </template>
         </div>
     </div>
     <!-- =========================================
@@ -131,218 +144,192 @@
 ;(function () {
 
 
-    /* =========================================
-       INITIALIZE QUOTATION ROWS
-    ========================================= */
+    function bindQuotationRow(row) {
+        if (
+            row.dataset.quotationRowBound
+            === "true"
+        ) {
 
-    function initializeQuotationRows(
-        container = document
-    ) {
+            return;
 
-        const rows =
-            container.querySelectorAll(
-                "#quotation-items-container tr"
+        }
+
+
+        row.dataset.quotationRowBound =
+            "true";
+
+
+        const productInput =
+            row.querySelector(
+                'select[name$="-product"]'
             );
 
 
-        rows.forEach(function (row) {
-
-
-            if (
-                row.dataset.quotationRowBound
-                === "true"
-            ) {
-
-                return;
-
-            }
-
-
-            row.dataset.quotationRowBound =
-                "true";
-
-
-            const productInput =
-                row.querySelector(
-                    'select[name$="-product"]'
-                );
-
-
-            const descriptionInput =
-                row.querySelector(
-                    'input[name$="-description"]'
-                );
-
-
-            const unitPriceInput =
-                row.querySelector(
-                    'input[name$="-unit_price"]'
-                );
-
-
-            const tangibleInput =
-                row.querySelector(
-                    'select[name$="-is_tangible"]'
-                );
-
-
-            /* =========================================
-               INITIAL ROW STATE
-            ========================================= */
-
-            updateQuotationRowState(
-                row
+        const descriptionInput =
+            row.querySelector(
+                'input[name$="-description"]'
             );
 
 
-            /* =========================================
-               PRODUCT CHANGE
-            ========================================= */
+        const unitPriceInput =
+            row.querySelector(
+                'input[name$="-unit_price"]'
+            );
 
-            if (productInput) {
 
-                productInput.addEventListener(
-                    "change",
+        const tangibleInput =
+            row.querySelector(
+                'select[name$="-is_tangible"]'
+            );
 
-                    async function () {
+
+        /* =========================================
+           INITIAL ROW STATE
+        ========================================= */
+
+        updateQuotationRowState(
+            row
+        );
+
+
+        /* =========================================
+           PRODUCT CHANGE
+        ========================================= */
+
+        if (productInput) {
+
+            productInput.addEventListener(
+                "change",
+
+                async function () {
+
+
+                    /* =================================
+                       PRODUCT SELECTED
+                    ================================= */
+
+                    if (this.value) {
+
+
+                        if (descriptionInput) {
+
+                            descriptionInput.value = "";
+
+                        }
+
+
+                        updateQuotationRowState(
+                            row
+                        );
 
 
                         /* =================================
-                           PRODUCT SELECTED
+                           LOAD PRODUCT PRICE
                         ================================= */
 
-                        if (this.value) {
+                        if (unitPriceInput) {
 
-
-                            if (descriptionInput) {
-
-                                descriptionInput.value = "";
-
-                            }
-
-
-                            updateQuotationRowState(
-                                row
+                            await loadQuotationProductPrice(
+                                this.value,
+                                unitPriceInput
                             );
-
-
-                            /* =================================
-                               LOAD PRODUCT PRICE
-                            ================================= */
-
-                            if (unitPriceInput) {
-
-                                await loadQuotationProductPrice(
-                                    this.value,
-                                    unitPriceInput
-                                );
-
-                            }
-
-
-                            /* =================================
-                               LOAD PRODUCT TANGIBLE STATE
-                            ================================= */
-
-                            if (tangibleInput) {
-
-                                await loadProductTangibleState(
-                                    this.value,
-                                    tangibleInput
-                                );
-
-                            }
-
-
-                            ensureQuotationEmptyRow();
 
                         }
 
 
                         /* =================================
-                           PRODUCT CLEARED
+                           LOAD PRODUCT TANGIBLE STATE
                         ================================= */
 
-                        else {
+                        if (tangibleInput) {
 
-                            updateQuotationRowState(
-                                row
+                            await loadProductTangibleState(
+                                this.value,
+                                tangibleInput
                             );
 
                         }
 
                     }
-                );
-
-            }
 
 
-            /* =========================================
-               DESCRIPTION INPUT
-            ========================================= */
+                    /* =================================
+                       PRODUCT CLEARED
+                    ================================= */
 
-            if (descriptionInput) {
+                    else {
 
-                descriptionInput.addEventListener(
-                    "input",
-
-                    function () {
-
-
-                        const hasDescription =
-                            this.value.trim() !== "";
-
-
-                        if (hasDescription) {
-
-
-                            if (
-                                productInput
-                                &&
-                                productInput.value
-                            ) {
-
-                                productInput.value = "";
-
-
-                                productInput.dispatchEvent(
-                                    new Event(
-                                        "change",
-                                        {
-                                            bubbles: true,
-                                        }
-                                    )
-                                );
-
-                            }
-
-
-                            updateQuotationRowState(
-                                row
-                            );
-
-
-                            ensureQuotationEmptyRow();
-
-                        }
-
-
-                        else {
-
-                            updateQuotationRowState(
-                                row
-                            );
-
-                        }
+                        updateQuotationRowState(
+                            row
+                        );
 
                     }
-                );
 
-            }
+                }
+            );
+
+        }
 
 
-        });
+        /* =========================================
+           DESCRIPTION INPUT
+        ========================================= */
 
+        if (descriptionInput) {
+
+            descriptionInput.addEventListener(
+                "input",
+
+                function () {
+
+
+                    const hasDescription =
+                        this.value.trim() !== "";
+
+
+                    if (hasDescription) {
+
+
+                        if (
+                            productInput
+                            &&
+                            productInput.value
+                        ) {
+
+                            productInput.value = "";
+
+
+                            productInput.dispatchEvent(
+                                new Event(
+                                    "change",
+                                    {
+                                        bubbles: true,
+                                    }
+                                )
+                            );
+
+                        }
+
+
+                        updateQuotationRowState(
+                            row
+                        );
+
+                    }
+
+
+                    else {
+
+                        updateQuotationRowState(
+                            row
+                        );
+
+                    }
+
+                }
+            );
+
+        }
     }
 
 
@@ -451,81 +438,6 @@
         if (tangibleInput) {
 
             tangibleInput.disabled = false;
-
-        }
-
-    }
-
-
-    /* =========================================
-       ENSURE ONE EMPTY ROW
-    ========================================= */
-
-    function ensureQuotationEmptyRow() {
-
-
-        const rows =
-            document.querySelectorAll(
-                "#quotation-items-container tr"
-            );
-
-
-        if (!rows.length) {
-
-            return;
-
-        }
-
-
-        const lastRow =
-            rows[
-                rows.length - 1
-            ];
-
-
-        const productInput =
-            lastRow.querySelector(
-                'select[name$="-product"]'
-            );
-
-
-        const descriptionInput =
-            lastRow.querySelector(
-                'input[name$="-description"]'
-            );
-
-
-        if (
-            !productInput
-            ||
-            !descriptionInput
-        ) {
-
-            return;
-
-        }
-
-
-        const hasProduct =
-            productInput.value !== "";
-
-
-        const hasDescription =
-            descriptionInput.value
-                .trim() !== "";
-
-
-        /* =========================================
-           LAST ROW CONTAINS DATA
-        ========================================= */
-
-        if (
-            hasProduct
-            ||
-            hasDescription
-        ) {
-
-            appendQuotationRow();
 
         }
 
@@ -696,149 +608,7 @@
     }
 
 
-    /* =========================================
-       APPEND NEW QUOTATION ROW
-    ========================================= */
-
-    function appendQuotationRow() {
-
-
-        const container =
-            document.getElementById(
-                "quotation-items-container"
-            );
-
-
-        const totalForms =
-            document.getElementById(
-                "id_items-TOTAL_FORMS"
-            );
-
-
-        if (
-            !container
-            ||
-            !totalForms
-            ||
-            container.dataset.quotationRowAppending
-                === "true"
-        ) {
-
-            return;
-
-        }
-
-
-        const current =
-            parseInt(
-                totalForms.value,
-                10
-            );
-
-
-        container.dataset.quotationRowAppending =
-            "true";
-
-
-        try {
-
-            const request = htmx.ajax(
-                "GET",
-
-                "{% url 'quotations:quotation_item_empty_row' %}"
-                + "?total_forms="
-                + current,
-
-                {
-                    target:
-                        "#quotation-items-container",
-
-                    swap:
-                        "beforeend",
-                }
-            );
-
-
-            totalForms.value =
-                current + 1;
-
-
-            Promise.resolve(request).finally(
-                function () {
-
-                    delete container.dataset
-                        .quotationRowAppending;
-
-                }
-            );
-
-        }
-
-        catch (error) {
-
-            delete container.dataset
-                .quotationRowAppending;
-
-            throw error;
-
-        }
-
-    }
-
-
-    /* =========================================
-       INITIALIZE CURRENT ROWS
-    ========================================= */
-
-    initializeQuotationRows(
-        document
-    );
-
-
-    /* =========================================
-       INITIALIZE HTMX ADDED ROWS
-    ========================================= */
-
-    document.body.addEventListener(
-        "htmx:afterSettle",
-
-        function (event) {
-
-
-            const target =
-                event.detail.target;
-
-
-            if (!target) {
-
-                return;
-
-            }
-
-
-            if (
-                target.id
-                === "quotation-items-container"
-
-                ||
-
-                target.closest(
-                    "#quotation-items-container"
-                )
-            ) {
-
-
-                initializeQuotationRows(
-                    document
-                );
-
-
-            }
-
-        }
-    );
-
-
+    initializeDocumentItems(document.getElementById("quotation-items-container").closest("form"), bindQuotationRow);
 })();
 
 </script>

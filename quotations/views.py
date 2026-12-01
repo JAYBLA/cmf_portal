@@ -71,6 +71,7 @@ def quotation_copy(request, pk):
         quotation = Quotation.objects.create(
             **form.cleaned_data,
             description=source.description,
+            document_architecture=source.document_architecture,
             completion_period_from=source.completion_period_from,
             completion_period_to=source.completion_period_to,
             completion_period_unit=source.completion_period_unit,
@@ -83,6 +84,7 @@ def quotation_copy(request, pk):
                 product_id=item.product_id,
                 description=item.description,
                 image=item.image.name,
+                section_name=item.section_name,
                 quantity=item.quantity,
                 unit_price=item.unit_price,
                 is_tangible=item.is_tangible,

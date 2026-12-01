@@ -23,17 +23,18 @@ class QuotationCopyTests(TestCase):
         self.target = Customer.objects.create(customer_name="New customer")
         self.source = Quotation.objects.create(
             customer=self.customer, title="Installation", description="Scope of work",
+            document_architecture="sectioned",
             quote_date=date(2026, 1, 1), due_date=date(2026, 1, 15),
             completion_period_from=2, completion_period_to=3, completion_period_unit="weeks",
         )
         self.source.payment_terms.add(PaymentTerm.objects.create(term="50% deposit"))
         self.item = QuotationItem.objects.create(
             quotation=self.source, description="Custom equipment", quantity=3,
-            unit_price="125.50", image="quotations/items/example.jpg",
+            unit_price="125.50", image="quotations/items/example.jpg", section_name="Equipment",
         )
         QuotationItem.objects.create(
             quotation=self.source, description="Labour", quantity=1,
-            unit_price="50.00", is_tangible=False,
+            unit_price="50.00", is_tangible=False, section_name="Installation",
         )
         self.url = reverse("quotations:quotation_copy", args=[self.source.pk])
         self.data = {
@@ -58,6 +59,12 @@ class QuotationCopyTests(TestCase):
         self.assertEqual(response.headers["HX-Reswap"], "none")
         self.assertIn("refreshTable", response.headers["HX-Trigger"])
         copied = Quotation.objects.exclude(pk=self.source.pk).get()
+        self.assertEqual(copied.document_architecture, "sectioned")
+        self.assertEqual(copied.associated_invoice.document_architecture, "sectioned")
+        self.assertEqual(
+            list(copied.associated_invoice.items.order_by("pk").values_list("section_name", flat=True)),
+            ["Equipment", "Installation"],
+        )
         self.assertEqual(copied.associated_invoice.invoice_type, "proforma")
         self.assertEqual(copied.associated_invoice.customer, self.target)
         self.assertEqual(copied.associated_invoice.total_amount, copied.total_amount)
@@ -68,7 +75,7 @@ class QuotationCopyTests(TestCase):
         self.assertEqual(copied.description, self.source.description)
         self.assertEqual(copied.completion_period_to, 3)
         self.assertEqual(list(copied.payment_terms.all()), list(self.source.payment_terms.all()))
-        fields = ("product_id", "description", "quantity", "unit_price", "image", "is_tangible")
+        fields = ("product_id", "description", "quantity", "unit_price", "image", "is_tangible", "section_name")
         self.assertEqual(list(copied.items.values_list(*fields)), list(self.source.items.values_list(*fields)))
         self.assertEqual(copied.delivery_status, "Pending")
         self.assertEqual(copied.delivered_quantity, 0)

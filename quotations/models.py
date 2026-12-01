@@ -4,6 +4,7 @@ from pathlib import Path
 from django.db import models
 from django.db.models import Sum
 
+from core.document_architecture import DocumentArchitecture, document_item_groups
 from customers.models import Customer
 from products.models import Product
 
@@ -55,6 +56,9 @@ class Quotation(models.Model):
     )
 
     proforma_sync_ended = models.BooleanField(default=False, editable=False)
+    document_architecture = models.CharField(
+        max_length=16, choices=DocumentArchitecture.choices, default=DocumentArchitecture.NON_SECTIONED,
+    )
 
     description = models.TextField(
         blank=True,
@@ -127,6 +131,10 @@ class Quotation(models.Model):
     def __str__(self):
 
         return self.title
+
+    @property
+    def item_groups(self):
+        return document_item_groups(self, "total")
 
 
     # =========================================
@@ -298,6 +306,7 @@ class Quotation(models.Model):
 
 class QuotationItem(models.Model):
 
+    section_name = models.CharField(max_length=120, blank=True)
     quotation = models.ForeignKey(
         Quotation,
         on_delete=models.CASCADE,

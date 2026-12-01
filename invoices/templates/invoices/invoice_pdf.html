@@ -617,10 +617,16 @@ body {
     </thead>
 
 
+    {% for group in invoice.item_groups %}
     <tbody>
+        {% if group.heading %}
+            <tr style="break-after: avoid">
+                <td colspan="6" style="background-color: #eaf0f5; font-weight: bold">{{ group.heading }}</td>
+            </tr>
+        {% endif %}
 
 
-        {% for item in invoice.items.all %}
+        {% for item in group.items %}
 
 
             <tr>
@@ -701,9 +707,16 @@ body {
 
 
         {% endfor %}
+        {% if group.heading %}
+            <tr style="break-before: avoid; font-weight: bold">
+                <td colspan="5" class="text-right">Section subtotal</td>
+                <td class="text-right">{{ group.subtotal|floatformat:2|intcomma }} /=</td>
+            </tr>
+        {% endif %}
 
 
     </tbody>
+    {% endfor %}
 
 
 </table>
@@ -780,7 +793,7 @@ body {
 
             <td class="summary-label">
 
-                Total
+                {% if invoice.document_architecture == "sectioned" %}Grand total{% else %}Total{% endif %}
 
             </td>
 
