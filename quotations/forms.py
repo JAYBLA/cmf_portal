@@ -16,7 +16,7 @@ from datetime import (
     date,
     timedelta,
 )
-from core.widgets import IntegerDisplay
+from core.widgets import IntegerDisplay, ItemPhotoInput
 from core.document_architecture import DocumentArchitectureForm
 
 # =========================================
@@ -236,7 +236,7 @@ class QuotationItemForm(forms.ModelForm):
                     "placeholder": ("Or type custom item"),
                 }
             ),
-            "image": forms.ClearableFileInput(
+            "image": ItemPhotoInput(
                 attrs={
                     "class": "form-control form-control-sm",
                     "accept": "image/png,image/jpeg,image/webp",

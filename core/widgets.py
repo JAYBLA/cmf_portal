@@ -1,6 +1,10 @@
 from decimal import Decimal, InvalidOperation
 
-from django.forms import NumberInput
+from django.forms import ClearableFileInput, NumberInput
+
+
+class ItemPhotoInput(ClearableFileInput):
+    template_name = "invoices/widgets/item_image_input.html"
 
 
 class IntegerDisplay(NumberInput):   

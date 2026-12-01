@@ -1,4 +1,25 @@
+function initializeDocumentPhotoPreview(form) {
+    const dialog = form.querySelector("#document-photo-preview");
+    const image = dialog.querySelector("img");
+
+    form.addEventListener("click", (event) => {
+        const thumbnail = event.target.closest("[data-item-photo-url]");
+        if (thumbnail) {
+            image.src = thumbnail.dataset.itemPhotoUrl;
+            dialog.showModal();
+        }
+    });
+    dialog.querySelector("button").addEventListener("click", () => dialog.close());
+    dialog.addEventListener("keydown", (event) => {
+        if (event.key === "Escape") {
+            event.stopPropagation();
+        }
+    });
+    dialog.addEventListener("close", () => image.removeAttribute("src"));
+}
+
 function initializeDocumentItems(form, bindRow) {
+    initializeDocumentPhotoPreview(form);
     const table = form.querySelector("[data-document-items]");
     const architecture = form.elements.document_architecture;
     const totalForms = form.elements["items-TOTAL_FORMS"];

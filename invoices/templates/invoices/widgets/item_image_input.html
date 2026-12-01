@@ -2,8 +2,8 @@
     {% if widget.is_initial %}
         <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
             <button type="button" class="border-0 bg-transparent p-0 rounded"
-                    data-invoice-photo-url="{{ widget.value.url }}" aria-label="Preview item photo"
-                    aria-haspopup="dialog" aria-controls="invoice-photo-preview">
+                    data-item-photo-url="{{ widget.value.url }}" aria-label="Preview item photo"
+                    aria-haspopup="dialog" aria-controls="document-photo-preview">
                 <img src="{{ widget.value.url }}" alt="" width="40" height="40"
                      class="border rounded" style="object-fit: cover">
             </button>
